@@ -131,3 +131,30 @@ export function buildCoOrganizerMessage(name: string, eventName: string): string
     INVITE_SITE_URL,
   ].join("\n");
 }
+
+/**
+ * The app's buildVenueMessage: the venue night for a status/story, or (`direct`)
+ * sent to one customer who opted in, with the line on how to stop.
+ */
+export function buildVenueMessage(
+  event: { name: string; date: string | null; location: string | null; startTime: string | null; hostName: string | null; priceInfo: string | null; publicToken: string },
+  direct: boolean,
+): string {
+  const date = formatDate(event.date, true);
+  const time = event.startTime?.trim() ?? "";
+  const host = event.hostName?.trim() ?? "";
+  const location = event.location?.trim() ?? "";
+  const lines = [
+    `🎟️ ${event.name.trim()}${host.length > 0 ? ` — ${host}` : ""}`,
+    date !== null ? `📅 ${date}${time.length > 0 ? ` · ${time}` : ""}` : null,
+    location.length > 0 ? `📍 ${location}` : null,
+    `💳 ${event.priceInfo?.trim() || "Intrare liberă"}`,
+    "",
+    "Rezervă-ți locul dintr-un tap 👇",
+    `${INVITE_SITE_URL}/i/${event.publicToken}`,
+    ...(direct
+      ? ["", `Primești mesajul pentru că ai ales să primești invitații${host.length > 0 ? ` de la ${host}` : ""}. Poți renunța oricând din aplicație.`]
+      : []),
+  ];
+  return lines.filter((line): line is string => line !== null).join("\n");
+}

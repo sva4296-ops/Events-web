@@ -8,7 +8,9 @@ import { getInvite } from "@/lib/invites";
 import { getVenueByToken } from "@/lib/venues";
 
 import { RsvpForm } from "./RsvpForm";
-import { VenuePage, venueWhen } from "./VenuePage";
+import { venueWhen } from "@/components/venue/VenueParts";
+
+import { VenuePage } from "./VenuePage";
 
 // Always read the live RSVP state; never serve a cached copy of someone's invite.
 export const dynamic = "force-dynamic";

@@ -68,18 +68,7 @@ function blankToNull(value: string | null): string | null {
   return value !== null && value.trim().length > 0 ? value.trim() : null;
 }
 
-/** Public data, no session needed. Null for an unknown token or a non-venue event. */
-export async function getVenueByToken(token: string): Promise<VenueNight | null> {
-  if (!isValidToken(token)) return null;
-  const { data, error } = await getSupabase().rpc("get_venue_public", { p_token: token });
-  // Unknown function (migration 20261023000004 not applied yet) reads as "no
-  // such venue", so the page shows "not found" instead of crashing.
-  if (error) {
-    console.warn("get_venue_public failed", error.message);
-    return null;
-  }
-  const row = data as VenueRow | null;
-  if (row === null) return null;
+function toNight(row: VenueRow): VenueNight {
   return {
     eventId: row.event_id,
     agencyId: row.agency_id,
@@ -98,15 +87,53 @@ export async function getVenueByToken(token: string): Promise<VenueNight | null>
   };
 }
 
-/** The signed-in visitor's own booking for this night, and whether they follow the venue. */
-export async function getMyVenueBooking(
-  eventId: string,
-  token: string,
-): Promise<{ booking: MyVenueBooking | null; following: boolean }> {
+/** Public data, no session needed. Null for an unknown token or a non-venue event. */
+export async function getVenueByToken(token: string): Promise<VenueNight | null> {
+  if (!isValidToken(token)) return null;
+  const { data, error } = await getSupabase().rpc("get_venue_public", { p_token: token });
+  // Unknown function (migration 20261023000004 not applied yet) reads as "no
+  // such venue", so the page shows "not found" instead of crashing.
+  if (error) {
+    console.warn("get_venue_public failed", error.message);
+    return null;
+  }
+  const row = data as VenueRow | null;
+  return row === null ? null : toNight(row);
+}
+
+export interface UpcomingNight {
+  eventId: string;
+  name: string;
+  eventDate: string | null;
+  startTime: string | null;
+  publicToken: string;
+}
+
+/** get_venue_booking: the public night plus the signed-in visitor's side of it. */
+export interface VenueBooking extends VenueNight {
+  /** Only a confirmed booking; a cancelled one reads as none (the row is kept server-side). */
+  mine: MyVenueBooking | null;
+  /** Any own row, even cancelled: rebooking reuses it, so the opt-in only shows on the very first booking. */
+  hasRow: boolean;
+  following: boolean;
+  /** Organizer or co-organizer: sees the page as a preview, can't book (organizer_cannot_book). */
+  isOrganizer: boolean;
+  bookerInitials: string[];
+  upcoming: UpcomingNight[];
+}
+
+/**
+ * Signed-in only. `token` is the public link's token; null works for someone
+ * who can already see the event (a confirmed guest, the organizer).
+ */
+export async function getVenueBooking(eventId: string, token: string | null): Promise<VenueBooking | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_venue_booking", { p_event_id: eventId, p_token: token });
+  const [{ data, error }, organizer] = await Promise.all([
+    supabase.rpc("get_venue_booking", { p_event_id: eventId, p_token: token }),
+    supabase.rpc("is_event_organizer", { target_event: eventId }),
+  ]);
   if (error) throw error;
-  const row = data as {
+  const row = data as (VenueRow & {
     my_booking: {
       guest_id: string;
       rsvp_status: MyVenueBooking["status"];
@@ -117,19 +144,100 @@ export async function getMyVenueBooking(
       checked_in_at: string | null;
     } | null;
     following: boolean;
-  } | null;
-  if (row === null || row.my_booking === null) return { booking: null, following: row?.following ?? false };
+    booker_initials: string[] | null;
+    upcoming: { event_id: string; name: string; event_date: string | null; start_time: string | null; public_token: string }[] | null;
+  }) | null;
+  if (row === null) return null;
   const b = row.my_booking;
   return {
-    booking: {
-      guestId: b.guest_id,
-      status: b.rsvp_status,
-      partySize: b.party_size,
-      zoneId: b.zone_id,
-      bookingTime: b.booking_time,
-      bookingCode: b.booking_code,
-      checkedInAt: b.checked_in_at,
-    },
+    ...toNight(row),
+    mine:
+      b !== null && b.rsvp_status === "confirmed"
+        ? {
+            guestId: b.guest_id,
+            status: b.rsvp_status,
+            partySize: b.party_size,
+            zoneId: b.zone_id,
+            bookingTime: blankToNull(b.booking_time),
+            bookingCode: b.booking_code,
+            checkedInAt: b.checked_in_at,
+          }
+        : null,
+    hasRow: b !== null,
     following: row.following,
+    isOrganizer: organizer.data === true,
+    bookerInitials: row.booker_initials ?? [],
+    upcoming: (row.upcoming ?? []).map((u) => ({
+      eventId: u.event_id,
+      name: u.name,
+      eventDate: u.event_date,
+      startTime: blankToNull(u.start_time),
+      publicToken: u.public_token,
+    })),
+  };
+}
+
+/** One booking as the organizer sees it (app/venue-bookings/[id].tsx). */
+export interface OrganizerBooking {
+  guestId: string;
+  name: string;
+  partySize: number;
+  zoneId: string | null;
+  bookingTime: string | null;
+  bookingCode: string | null;
+  checkedInAt: string | null;
+}
+
+/** Organizer only (RLS shows them every row): confirmed bookings, by arrival time then name. */
+export async function getOrganizerBookings(eventId: string): Promise<OrganizerBooking[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("event_guests")
+    .select("id, guest_name, guest_phone, party_size, zone_id, booking_time, booking_code, checked_in_at")
+    .eq("event_id", eventId)
+    .eq("rsvp_status", "confirmed")
+    .not("party_size", "is", null);
+  if (error) throw error;
+  return data
+    .map((row) => ({
+      guestId: row.id as string,
+      name: (row.guest_name as string | null)?.trim() || (row.guest_phone as string | null) || "Client",
+      partySize: row.party_size as number,
+      zoneId: row.zone_id as string | null,
+      bookingTime: blankToNull(row.booking_time as string | null),
+      bookingCode: row.booking_code as string | null,
+      checkedInAt: row.checked_in_at as string | null,
+    }))
+    .sort((a, b) => (a.bookingTime ?? "").localeCompare(b.bookingTime ?? "") || a.name.localeCompare(b.name, "ro"));
+}
+
+export interface VenueFollower {
+  userId: string;
+  name: string | null;
+  phone: string | null;
+  source: "booking" | "follow";
+}
+
+/** The venue owner's opted-in customers, plus the night's public token for the link. */
+export async function getVenueSendData(eventId: string, agencyId: string | null) {
+  const supabase = await createClient();
+  const [event, followers] = await Promise.all([
+    supabase.from("events").select("public_token").eq("id", eventId).maybeSingle(),
+    agencyId !== null
+      ? supabase.from("venue_followers").select("user_id, name, phone, source").eq("agency_id", agencyId).order("created_at")
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (event.error) throw event.error;
+  if (followers.error) throw followers.error;
+  return {
+    publicToken: (event.data?.public_token as string | undefined) ?? null,
+    followers: (followers.data ?? []).map(
+      (row): VenueFollower => ({
+        userId: row.user_id as string,
+        name: blankToNull(row.name as string | null),
+        phone: blankToNull(row.phone as string | null),
+        source: row.source as VenueFollower["source"],
+      }),
+    ),
   };
 }

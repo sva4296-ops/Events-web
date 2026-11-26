@@ -1,10 +1,11 @@
 "use client";
 
-import { ClipboardList, Gift, House, Images, Radio, ReceiptText, Users } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, ClipboardList, Gift, House, Images, Moon, Radio, ReceiptText, Ticket, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { FUND_ENABLED } from "@/lib/features";
+import type { EventType } from "@/lib/types";
 
 /** `prefetch`: light tabs (a few small selects) are loaded fully in the background when the
  * event opens, so even the first switch to them is instant. Live and Album sign a URL for
@@ -29,9 +30,29 @@ const SPONTANEOUS_TABS = [
   { segment: "album", label: "Album", icon: Images, prefetch: false },
 ] as const;
 
+/** Venue nights (the app's VENUE_TAB_OVERRIDES), by role. Seara / Rezervă / Bilet reuse the Acasă / Plan /
+ * Fond routes; the venue gets Rezervări where Invitați would be. Chat stays the corner bubble, like every
+ * event. No Live. After the night: Seara and Album. */
+const VENUE_CUSTOMER_TABS = [
+  { segment: "", label: "Seara", icon: Moon, prefetch: true },
+  { segment: "details", label: "Rezervă", icon: CalendarCheck, prefetch: true, upcomingOnly: true },
+  { segment: "fund", label: "Bilet", icon: Ticket, prefetch: true, upcomingOnly: true },
+  { segment: "album", label: "Album", icon: Images, prefetch: false },
+] as const;
+
+const VENUE_ORGANIZER_TABS = [
+  { segment: "", label: "Seara", icon: Moon, prefetch: true },
+  { segment: "bookings", label: "Rezervări", icon: ClipboardCheck, prefetch: true, upcomingOnly: true },
+  { segment: "album", label: "Album", icon: Images, prefetch: false },
+] as const;
+
 /** The guest list is the organizer's tool, like the app's guests screen. */
-const tabsFor = (isOwner: boolean, spontaneous: boolean) =>
-  (spontaneous ? SPONTANEOUS_TABS : TABS).filter((tab) => isOwner || !("ownerOnly" in tab));
+function tabsFor(isOwner: boolean, type: EventType, past: boolean) {
+  if (type === "venue") {
+    return (isOwner ? VENUE_ORGANIZER_TABS : VENUE_CUSTOMER_TABS).filter((tab) => !past || !("upcomingOnly" in tab));
+  }
+  return (type === "spontaneous" ? SPONTANEOUS_TABS : TABS).filter((tab) => isOwner || !("ownerOnly" in tab));
+}
 
 function useTabs(eventId: string) {
   const pathname = usePathname();
@@ -43,9 +64,9 @@ function useTabs(eventId: string) {
 
 /** From tablet up: a tab row across the window, sticking to the top under the cover.
  * Phone: a bottom bar docked to the edge, same as the app's tab bar. */
-export function TabNav({ eventId, isOwner, spontaneous }: { eventId: string; isOwner: boolean; spontaneous: boolean }) {
+export function TabNav({ eventId, isOwner, type, past }: { eventId: string; isOwner: boolean; type: EventType; past: boolean }) {
   const { base, isActive } = useTabs(eventId);
-  const tabs = tabsFor(isOwner, spontaneous);
+  const tabs = tabsFor(isOwner, type, past);
 
   return (
     <>

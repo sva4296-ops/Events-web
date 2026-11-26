@@ -22,7 +22,7 @@ export default async function EventLayout({ children, params }: LayoutProps<"/ev
   const { user, event, capabilities } = await getEventContext(id);
   const accent = eventAccentProps(event.coverTheme);
   const meta = [
-    event.type === "spontaneous"
+    event.type === "spontaneous" || event.type === "venue"
       ? formatSpontaneousWhen(event.date, event.startTime)
       : (formatEventDate(event.date) ?? "Data va fi anunțată"),
     event.location,
@@ -53,7 +53,7 @@ export default async function EventLayout({ children, params }: LayoutProps<"/ev
         }
       />
 
-      <TabNav eventId={id} isOwner={event.isOwner} spontaneous={event.type === "spontaneous"} />
+      <TabNav eventId={id} isOwner={event.isOwner} type={event.type} past={(daysUntilEvent(event.date) ?? 0) < 0} />
 
       <div className="flex flex-col gap-6 pt-6 md:pt-10">{children}</div>
 

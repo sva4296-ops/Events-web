@@ -1,4 +1,5 @@
 import { Info, Lock } from "lucide-react";
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { PlanEditButton } from "@/components/event/plan/PlanEditor";
@@ -12,6 +13,7 @@ import {
   VendorsSection,
 } from "@/components/event/PlanSections";
 import { SpontaneousPlan } from "@/components/spontaneous/SpontaneousPlan";
+import { VenueBookTab } from "@/components/venue/VenueTabs";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getDetails, getTableCompanions } from "@/lib/data/content";
 import { getEventContext } from "@/lib/data/eventContext";
@@ -22,6 +24,11 @@ import { hasContent, isLocked, SECTION_ORDER, SECTIONS, sectionMeta, type Sectio
 export default async function PlanPage({ params }: PageProps<"/event/[id]/details">) {
   const { id } = await params;
   const [{ user, event, capabilities }, details] = await Promise.all([getEventContext(id), getDetails(id)]);
+  if (event.type === "venue") {
+    // The venue doesn't book its own night: Rezervă and Bilet are customers' tabs.
+    if (event.isOwner) redirect(`/event/${id}`);
+    return <VenueBookTab eventId={id} />;
+  }
   if (event.type === "spontaneous") {
     return <SpontaneousPlan event={event} userId={user.id} content={await getSpontaneous(id)} details={details} />;
   }

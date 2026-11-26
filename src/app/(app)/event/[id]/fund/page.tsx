@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { LockedFeature } from "@/components/event/LockedFeature";
 import { SpontaneousBill } from "@/components/spontaneous/SpontaneousBill";
+import { VenueTicketTab } from "@/components/venue/VenueTabs";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ui } from "@/components/ui/styles";
 import { getDetails } from "@/lib/data/content";
@@ -15,6 +16,11 @@ export default async function FondPage({ params }: PageProps<"/event/[id]/fund">
   const { id } = await params;
   // Spontaneous events: this tab is Notă (the bill split), with no plan gate, like the app.
   const { event: base } = await getEventContext(id);
+  if (base.type === "venue") {
+    // The venue doesn't book its own night: Rezervă and Bilet are customers' tabs.
+    if (base.isOwner) redirect(`/event/${id}`);
+    return <VenueTicketTab eventId={id} />;
+  }
   if (base.type === "spontaneous") return <SpontaneousBill event={base} content={await getSpontaneous(id)} />;
   if (!FUND_ENABLED) redirect(`/event/${id}`);
   const [{ event, capabilities }, { fund, contributorCount }] = await Promise.all([

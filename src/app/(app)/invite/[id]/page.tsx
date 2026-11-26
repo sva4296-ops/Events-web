@@ -30,6 +30,11 @@ export default async function SignedInInvitePage({ params }: PageProps<"/invite/
   const event = await getMyEvent(id, user.id);
 
   if (event?.isOwner) redirect(`/event/${id}`);
+  if (event?.type === "venue") {
+    // A cancelled (or never made) booking: back to the night's booking page, like the app's /book/<id>.
+    const { data } = await (await createClient()).from("events").select("public_token").eq("id", id).maybeSingle();
+    if (data?.public_token) redirect(`/i/${data.public_token}`);
+  }
 
   let view:
     | {

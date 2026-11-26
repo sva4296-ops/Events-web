@@ -11,7 +11,7 @@ const COPY: Record<EventType, { day: string; until: string; today: string }> = {
   memorial: { day: "Comemorarea", until: "până la comemorare", today: "Azi e comemorarea" },
   other: { day: "Evenimentul", until: "până la eveniment", today: "Azi e ziua cea mare!" },
   spontaneous: { day: "Seara", until: "până ne vedem", today: "E azi!" },
-  venue: { day: "Seara", until: "până la seară", today: "E diseară!" },
+  venue: { day: "Seara", until: "până la show", today: "Diseară. Masa ta e gata." },
 };
 
 function copyFor(type: EventType) {
