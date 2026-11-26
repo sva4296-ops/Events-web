@@ -1,6 +1,8 @@
 /** Shapes mirrored from the app (Events repo: types/supabase.ts, types/guest.ts). */
 
-export type RsvpStatus = "pending" | "confirmed" | "declined";
+/** "maybe" only on spontaneous events. */
+export type RsvpStatus = "pending" | "confirmed" | "maybe" | "declined";
+export type SpontaneousTemplate = "karaoke" | "party" | "tasting" | "trip" | "outing" | "limited";
 export type EventType =
   | "wedding"
   | "baptism"
@@ -27,6 +29,8 @@ export interface GuestRow {
   table_id: string | null;
   /** Picked menu_options row (chosen in the app, see Events' 20261001000005). */
   menu_option_id?: string | null;
+  /** Spontaneous only: coming with someone. */
+  plus_one?: boolean;
 }
 
 export interface EventRow {
@@ -41,6 +45,8 @@ export interface EventRow {
   album_status: AlbumStatus;
   cover_theme: string | null;
   cover_photo_path: string | null;
+  template: SpontaneousTemplate | null;
+  start_time: string | null;
   event_guests: GuestRow[];
   /** RLS: the owner and co-organizers see every row, a guest sees none. */
   event_members?: { user_id: string | null; role: "co_organizer" | "restaurant" }[];
@@ -60,6 +66,10 @@ export interface AppEvent {
   coverTheme: string | null;
   /** Signed URL of the organizer's cover photo. */
   coverPhotoUrl: string | null;
+  /** Spontaneous only: the Plan tab's tool (null = party). */
+  template: SpontaneousTemplate | null;
+  /** Spontaneous only: "HH:MM". */
+  startTime: string | null;
   /** Owner: every guest. Guest: RLS limits this to their own single row. */
   guests: GuestRow[];
   /** Signed-in co-organizers (event_members, role co_organizer). */

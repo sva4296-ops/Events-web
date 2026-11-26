@@ -204,3 +204,21 @@ export async function setGuestRole(
   revalidatePath(`/event/${eventId}`, "layout");
   return { error: null };
 }
+
+/** Remove a co-organizer that has no guest row (added from the app's Co-organizers screen). */
+export async function removeCoOrganizer(eventId: string, memberId: string): Promise<GuestActionResult> {
+  const denied = await assertOwner(eventId, true);
+  if (denied !== null) return { error: denied };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("event_members")
+    .delete()
+    .eq("id", memberId)
+    .eq("event_id", eventId)
+    .select("id");
+  if (error || data.length === 0) return { error: "Nu am putut șterge co-organizatorul. Încearcă din nou." };
+
+  revalidatePath(`/event/${eventId}`, "layout");
+  return { error: null };
+}

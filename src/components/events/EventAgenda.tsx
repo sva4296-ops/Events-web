@@ -28,6 +28,7 @@ export interface AgendaItem {
 const BADGE = "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold";
 const STATUS: Record<RsvpStatus, { label: string; className: string }> = {
   confirmed: { label: "Confirmat", className: "bg-confirmed-soft text-confirmed" },
+  maybe: { label: "Poate", className: "bg-pending-soft text-pending" },
   pending: { label: "În așteptare", className: "bg-pending-soft text-pending" },
   declined: { label: "Refuzat", className: "bg-declined-soft text-declined" },
 };

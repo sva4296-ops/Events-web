@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Gift, House, Images, Radio, Users } from "lucide-react";
+import { ClipboardList, Gift, House, Images, Radio, ReceiptText, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -20,8 +20,18 @@ const ALL_TABS = [
 
 const TABS = ALL_TABS.filter((tab) => FUND_ENABLED || tab.segment !== "fund");
 
+/** Spontaneous events: Notă (the bill split) in Fond's place, no Live — same as the app. */
+const SPONTANEOUS_TABS = [
+  { segment: "", label: "Acasă", icon: House, prefetch: true },
+  { segment: "details", label: "Plan", icon: ClipboardList, prefetch: true },
+  { segment: "fund", label: "Notă", icon: ReceiptText, prefetch: true },
+  { segment: "guests", label: "Invitați", icon: Users, ownerOnly: true, prefetch: true },
+  { segment: "album", label: "Album", icon: Images, prefetch: false },
+] as const;
+
 /** The guest list is the organizer's tool, like the app's guests screen. */
-const tabsFor = (isOwner: boolean) => TABS.filter((tab) => isOwner || !("ownerOnly" in tab));
+const tabsFor = (isOwner: boolean, spontaneous: boolean) =>
+  (spontaneous ? SPONTANEOUS_TABS : TABS).filter((tab) => isOwner || !("ownerOnly" in tab));
 
 function useTabs(eventId: string) {
   const pathname = usePathname();
@@ -33,9 +43,9 @@ function useTabs(eventId: string) {
 
 /** From tablet up: a tab row across the window, sticking to the top under the cover.
  * Phone: a bottom bar docked to the edge, same as the app's tab bar. */
-export function TabNav({ eventId, isOwner }: { eventId: string; isOwner: boolean }) {
+export function TabNav({ eventId, isOwner, spontaneous }: { eventId: string; isOwner: boolean; spontaneous: boolean }) {
   const { base, isActive } = useTabs(eventId);
-  const tabs = tabsFor(isOwner);
+  const tabs = tabsFor(isOwner, spontaneous);
 
   return (
     <>

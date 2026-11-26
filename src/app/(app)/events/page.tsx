@@ -8,13 +8,14 @@ import { ui } from "@/components/ui/styles";
 import { getProfile, getSessionUser } from "@/lib/auth";
 import { getMyEvents } from "@/lib/data/events";
 import { compareEventsByDate, daysUntilEvent, formatEventDate, todayLabel } from "@/lib/format";
+import { canOpenEventPage } from "@/lib/spontaneous";
 import type { MyEvent } from "@/lib/types";
 
 export const metadata = { title: "Evenimentele mele · PovesteaNoastra" };
 
 /** Same rule as the app's Home: only the owner or a confirmed guest enters the event. */
 function eventHref(event: MyEvent): string {
-  return event.isOwner || event.myGuest?.rsvp_status === "confirmed" ? `/event/${event.id}` : `/invite/${event.id}`;
+  return event.isOwner || canOpenEventPage(event.type, event.myGuest?.rsvp_status) ? `/event/${event.id}` : `/invite/${event.id}`;
 }
 
 function isPast(event: MyEvent): boolean {

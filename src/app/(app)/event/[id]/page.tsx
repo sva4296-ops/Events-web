@@ -3,10 +3,12 @@ import Link from "next/link";
 import { MomentCard } from "@/components/event/MomentCard";
 import { NewMomentButton } from "@/components/event/MomentComposer";
 import { StoryStages } from "@/components/event/StoryTimeline";
+import { SpontaneousHome } from "@/components/spontaneous/SpontaneousHome";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ui } from "@/components/ui/styles";
 import { getDetails, getMoments } from "@/lib/data/content";
 import { getEventContext } from "@/lib/data/eventContext";
+import { getSpontaneous } from "@/lib/data/spontaneous";
 import { FUND_ENABLED } from "@/lib/features";
 import { daysUntilEvent } from "@/lib/format";
 
@@ -18,6 +20,10 @@ export default async function AcasaPage({ params }: PageProps<"/event/[id]">) {
     getMoments(id),
     getDetails(id),
   ]);
+
+  if (event.type === "spontaneous") {
+    return <SpontaneousHome event={event} userId={user.id} content={await getSpontaneous(id)} moments={moments} />;
+  }
 
   const stateFor = (momentId: string) => {
     const mine = (type: "love" | "celebrate") =>

@@ -16,7 +16,12 @@ export interface RsvpState {
  */
 export async function respondAsUser(eventId: string, _prev: RsvpState, formData: FormData): Promise<RsvpState> {
   const status = formData.get("status");
-  if (status !== "confirmed" && status !== "declined") return { error: "Răspuns invalid." };
+  // Spontaneous forms also send "maybe" and the +1 toggle (the app sends plus_one only for those).
+  const spontaneous = formData.get("spontaneous") === "1";
+  if (status !== "confirmed" && status !== "declined" && !(spontaneous && status === "maybe")) {
+    return { error: "Răspuns invalid." };
+  }
+  const extra = spontaneous ? { plus_one: status !== "declined" && formData.get("plusOne") === "on" } : {};
 
   const user = await getSessionUser();
   if (user === null) return { error: "Sesiunea a expirat. Intră din nou în cont." };
@@ -42,13 +47,17 @@ export async function respondAsUser(eventId: string, _prev: RsvpState, formData:
           guest_name: guestName,
           rsvp_status: status,
           responded_at: respondedAt,
+          ...extra,
         })
       : await supabase
           .from("event_guests")
-          .update({ rsvp_status: status, responded_at: respondedAt, guest_name: guestName })
+          .update({ rsvp_status: status, responded_at: respondedAt, guest_name: guestName, ...extra })
           .eq("id", existing.id);
+  // guard_spot_limit: confirmed guests + their +1 would go over events.spot_limit.
+  if (error?.message.includes("event_full")) return { error: "Nu mai sunt locuri libere." };
   if (error) return { error: "Nu am putut salva răspunsul. Încearcă din nou." };
 
+  revalidatePath(`/event/${eventId}`, "layout");
   revalidatePath(`/invite/${eventId}`);
   revalidatePath("/events");
   return { error: null };

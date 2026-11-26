@@ -11,11 +11,11 @@ export default async function GuestsPage({ params }: PageProps<"/event/[id]/gues
   const { event, capabilities } = await getEventContext(id);
   if (!event.isOwner) redirect(`/event/${id}`);
 
-  const { guests, messageEvent } = await getGuestsPageData(id);
+  const { guests, coOrganizers, messageEvent } = await getGuestsPageData(id);
   return (
     <>
       <GuestsLive eventId={id} />
-      <GuestsManager eventId={id} guests={guests} messageEvent={messageEvent} maxGuests={capabilities.maxGuests}
+      <GuestsManager eventId={id} guests={guests} coOrganizers={coOrganizers} messageEvent={messageEvent} maxGuests={capabilities.maxGuests}
         canManageRoles={event.isPrimaryOwner}
       />
     </>

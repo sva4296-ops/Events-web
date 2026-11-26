@@ -1,3 +1,7 @@
+import type { SpontaneousTemplate } from "@/lib/types";
+
+export type { SpontaneousTemplate };
+
 /**
  * Ported from the app's utils/whatsappInvite.ts — same text, same link, so an
  * invite sent from the site reads exactly like one sent from the phone.
@@ -6,8 +10,6 @@
 
 /** Same host the app links to (app.json's associated domains point here too). */
 export const INVITE_SITE_URL = "https://events-web-henna.vercel.app";
-
-export type SpontaneousTemplate = "karaoke" | "party" | "tasting" | "trip" | "outing" | "limited";
 
 export interface InviteMessageEvent {
   /** events.type; unknown values read as "other". */

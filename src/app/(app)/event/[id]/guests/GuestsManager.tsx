@@ -7,11 +7,12 @@ import { useMemo, useRef, useState, useTransition, type FormEvent } from "react"
 import { CountrySelect } from "@/components/CountrySelect";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ui } from "@/components/ui/styles";
-import { addGuest, addGuestsBatch, markInviteSent } from "@/lib/actions/guests";
-import type { ManagedGuest } from "@/lib/data/guests";
+import { addGuest, addGuestsBatch, markInviteSent, removeCoOrganizer } from "@/lib/actions/guests";
+import type { ManagedGuest, MemberOnlyCoOrganizer } from "@/lib/data/guests";
 import { pluralRo } from "@/lib/format";
 import { parseGuestList, type ParseResult } from "@/lib/guestImport";
 import {
+  buildCoOrganizerMessage,
   buildGuestInviteLink,
   buildGuestInviteMessage,
   whatsAppUrl,
@@ -38,6 +39,7 @@ const isToSend = (guest: ManagedGuest) => guest.status === "pending" && guest.se
 const STATUS_BADGE: Record<ManagedGuest["status"], { label: string; className: string }> = {
   confirmed: { label: "Confirmat", className: "bg-confirmed-soft text-confirmed" },
   declined: { label: "Refuzat", className: "bg-declined-soft text-declined" },
+  maybe: { label: "Poate", className: "bg-pending-soft text-pending" },
   pending: { label: "În așteptare", className: "bg-pending-soft text-pending" },
 };
 
@@ -47,12 +49,15 @@ const chip =
 export function GuestsManager({
   eventId,
   guests,
+  coOrganizers,
   messageEvent,
   maxGuests,
   canManageRoles,
 }: {
   eventId: string;
   guests: ManagedGuest[];
+  /** Co-organizers with no guest row; shown only under the Co-organizatori filter. */
+  coOrganizers: MemberOnlyCoOrganizer[];
   messageEvent: InviteMessageEvent;
   maxGuests: number | null;
   /** Primary owner only: co-organizers can't change roles (event_members RLS). */
@@ -87,6 +92,19 @@ export function GuestsManager({
       );
     });
   }, [guests, filter, query]);
+
+  const visibleMembers =
+    filter !== "coOrganizers"
+      ? []
+      : coOrganizers.filter((member) => {
+          const needle = query.trim().toLowerCase();
+          const digits = needle.replace(/\D/g, "");
+          if (needle.length === 0) return true;
+          return (
+            (member.name ?? "").toLowerCase().includes(needle) ||
+            (digits.length > 0 && (member.phone ?? "").includes(digits))
+          );
+        });
 
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12">
@@ -153,9 +171,9 @@ export function GuestsManager({
           </label>
         </div>
 
-        {guests.length === 0 ? (
+        {guests.length === 0 && visibleMembers.length === 0 ? (
           <EmptyState icon={Users} message="Nu ai adăugat încă invitați. Adaugă-i unul câte unul sau lipește o listă întreagă." />
-        ) : visible.length === 0 ? (
+        ) : visible.length === 0 && visibleMembers.length === 0 ? (
           <p className="py-6 text-center text-[15px] text-muted">
             {filter === "toSend" && query.length === 0 ? "Toate invitațiile au fost trimise. 🎉" : "Niciun invitat aici."}
           </p>
@@ -168,6 +186,15 @@ export function GuestsManager({
                 guest={guest}
                 messageEvent={messageEvent}
                 highlighted={guest.id === justAdded}
+                canManageRoles={canManageRoles}
+              />
+            ))}
+            {visibleMembers.map((member) => (
+              <CoOrganizerRow
+                key={member.memberId}
+                eventId={eventId}
+                eventName={messageEvent.name}
+                member={member}
                 canManageRoles={canManageRoles}
               />
             ))}
@@ -252,6 +279,7 @@ function GuestRow({
           <span className="text-sm text-muted tabular-nums">
             {guest.phone !== null ? formatStoredPhone(guest.phone) : "Fără telefon"}
             {sent && guest.status === "pending" ? " · invitație trimisă" : ""}
+            {guest.role === "co_organizer" && !guest.coOrganizerSignedIn ? " · nu s-a conectat încă în aplicație" : ""}
           </span>
         </div>
         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge.className}`}>{badge.label}</span>
@@ -318,6 +346,102 @@ function GuestRow({
           canManageRoles={canManageRoles}
           onClose={() => setEditing(false)}
         />
+      ) : null}
+    </li>
+  );
+}
+
+/** A co-organizer that isn't on the guest list, like the app's Co-organizers screen row. */
+function CoOrganizerRow({
+  eventId,
+  eventName,
+  member,
+  canManageRoles,
+}: {
+  eventId: string;
+  eventName: string;
+  member: MemberOnlyCoOrganizer;
+  canManageRoles: boolean;
+}) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const remove = () => {
+    setError(null);
+    startTransition(async () => {
+      const result = await removeCoOrganizer(eventId, member.memberId);
+      if (result.error !== null) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  };
+
+  return (
+    <li className="flex flex-col gap-3 px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-[16px] font-semibold text-ink">{member.name ?? "Fără nume"}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-tint px-2 py-0.5 text-xs font-semibold text-accent-text">
+              <Crown size={12} aria-hidden="true" />
+              Co-organizator
+            </span>
+          </span>
+          <span className="text-sm text-muted tabular-nums">
+            {member.phone !== null ? formatStoredPhone(member.phone) : "Fără telefon"}
+          </span>
+        </div>
+        <span
+          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+            member.signedIn ? "bg-confirmed-soft text-confirmed" : "bg-pending-soft text-pending"
+          }`}
+        >
+          {member.signedIn ? "Conectat" : "Nu s-a conectat încă"}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {!member.signedIn && member.phone !== null ? (
+            <a
+              href={whatsAppUrl(member.phone, buildCoOrganizerMessage(member.name ?? "", eventName))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${chip} bg-surface-2 text-ink hover:brightness-95`}
+            >
+              <WhatsAppIcon />
+              Retrimite
+            </a>
+          ) : null}
+          {canManageRoles ? (
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className={`${chip} bg-surface-2 px-2.5 text-muted hover:text-danger`}
+              aria-label={`Scoate ${member.name ?? "co-organizatorul"}`}
+              title="Scoate co-organizatorul"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 px-3 py-2">
+          <p className="min-w-0 flex-1 text-sm text-ink">Scoți {member.name ?? "co-organizatorul"}? Nu va mai putea gestiona evenimentul.</p>
+          <button type="button" disabled={pending} onClick={remove} className={`${chip} min-h-9 bg-danger-soft text-danger`}>
+            {pending ? "Se șterge…" : "Da, scoate"}
+          </button>
+          <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={`${chip} min-h-9 text-muted hover:text-ink`}>
+            Renunță
+          </button>
+        </div>
+      ) : null}
+      {error !== null ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
       ) : null}
     </li>
   );

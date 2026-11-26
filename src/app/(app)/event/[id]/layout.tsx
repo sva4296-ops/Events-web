@@ -3,6 +3,7 @@ import { EventCover } from "@/components/EventCover";
 import { getEventContext } from "@/lib/data/eventContext";
 import { eventAccentProps } from "@/lib/eventAccent";
 import { daysUntilEvent, formatEventDate } from "@/lib/format";
+import { formatSpontaneousWhen } from "@/lib/spontaneous";
 
 import { ChatBubble } from "./chat/ChatBubble";
 import { EventChrome } from "./EventChrome";
@@ -19,7 +20,9 @@ export default async function EventLayout({ children, params }: LayoutProps<"/ev
   const { user, event, capabilities } = await getEventContext(id);
   const accent = eventAccentProps(event.coverTheme);
   const meta = [
-    formatEventDate(event.date) ?? "Data va fi anunțată",
+    event.type === "spontaneous"
+      ? formatSpontaneousWhen(event.date, event.startTime)
+      : (formatEventDate(event.date) ?? "Data va fi anunțată"),
     event.location,
     event.isPrimaryOwner ? "Organizator" : event.isOwner ? "Co-organizator" : null,
   ]
@@ -42,7 +45,7 @@ export default async function EventLayout({ children, params }: LayoutProps<"/ev
         }
       />
 
-      <TabNav eventId={id} isOwner={event.isOwner} />
+      <TabNav eventId={id} isOwner={event.isOwner} spontaneous={event.type === "spontaneous"} />
 
       <div className="flex flex-col gap-6 pt-6 md:pt-10">{children}</div>
 

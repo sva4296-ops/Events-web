@@ -1,7 +1,9 @@
 "use client";
 
-import { Trash2, X } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { Trash2 } from "lucide-react";
+import { useCallback, useState, useTransition } from "react";
+
+import { PhotoLightbox } from "@/components/event/PhotoLightbox";
 
 import { deletePhoto } from "@/lib/actions/content";
 import type { Photo } from "@/lib/types";
@@ -27,14 +29,7 @@ export function PhotoGrid({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
 
-  useEffect(() => {
-    if (open === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const close = useCallback(() => setOpen(null), []);
 
   const visible = photos.filter((photo) => !hidden.has(photo.id));
 
@@ -73,22 +68,12 @@ export function PhotoGrid({
       </div>
 
       {open !== null ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Poză"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setOpen(null)}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
-          <img
-            src={open.fullUrl ?? open.thumbUrl ?? ""}
-            alt=""
-            className="max-h-full max-w-full rounded-xl object-contain"
-            onClick={(event) => event.stopPropagation()}
-          />
-          <div className="absolute right-4 top-4 flex gap-2">
-            {isOwner || open.uploadedBy === userId ? (
+        <PhotoLightbox
+          src={open.fullUrl ?? open.thumbUrl ?? ""}
+          caption={open.uploadedByLabel ?? "Invitat"}
+          onClose={close}
+          actions={
+            isOwner || open.uploadedBy === userId ? (
               <button
                 type="button"
                 onClick={(event) => {
@@ -100,20 +85,9 @@ export function PhotoGrid({
               >
                 <Trash2 size={18} aria-hidden="true" />
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setOpen(null)}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
-              aria-label="Închide"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
-          <p className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">
-            {open.uploadedByLabel ?? "Invitat"}
-          </p>
-        </div>
+            ) : null
+          }
+        />
       ) : null}
     </>
   );

@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { getProfile, getSessionUser, type SessionUser } from "@/lib/auth";
 import { getMyEvent, getPlanCatalog, pickCapabilities } from "@/lib/data/events";
+import { canOpenEventPage } from "@/lib/spontaneous";
 import type { MyEvent, PlanCapabilities } from "@/lib/types";
 
 export interface EventContext {
@@ -15,7 +16,7 @@ export interface EventContext {
 
 /**
  * Everything an /event/[id] page needs, with the same access rule as the app:
- * the owner always gets in; a guest only once they've confirmed. Cached per
+ * the owner always gets in; a guest once they've confirmed (or said maybe, on a spontaneous event). Cached per
  * request, so the layout and the page share one fetch.
  */
 export const getEventContext = cache(async (eventId: string): Promise<EventContext> => {
@@ -35,7 +36,7 @@ export const getEventContext = cache(async (eventId: string): Promise<EventConte
     // Maybe an invite not linked to this account yet: the RSVP page handles that.
     redirect(`/invite/${eventId}`);
   }
-  if (!event.isOwner && event.myGuest?.rsvp_status !== "confirmed") {
+  if (!event.isOwner && !canOpenEventPage(event.type, event.myGuest?.rsvp_status)) {
     redirect(`/invite/${eventId}`);
   }
   return { user, event, capabilities: pickCapabilities(catalog, event.planTier) };

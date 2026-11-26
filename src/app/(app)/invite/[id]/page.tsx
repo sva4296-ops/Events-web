@@ -39,6 +39,7 @@ export default async function SignedInInvitePage({ params }: PageProps<"/invite/
         location: string | null;
         welcomeMessage: string | null;
         status: RsvpStatus;
+        plusOne: boolean;
       }
     | null = null;
 
@@ -50,6 +51,7 @@ export default async function SignedInInvitePage({ params }: PageProps<"/invite/
       location: event.location,
       welcomeMessage: event.welcomeMessage,
       status: event.myGuest?.rsvp_status ?? "pending",
+      plusOne: event.myGuest?.plus_one ?? false,
     };
   } else {
     // Not linked to this account yet — same get_invite_preview fallback as the app.
@@ -64,6 +66,7 @@ export default async function SignedInInvitePage({ params }: PageProps<"/invite/
         location: row.location?.trim() || null,
         welcomeMessage: row.welcome_message?.trim() || null,
         status: row.rsvp_status,
+        plusOne: false,
       };
     }
   }
@@ -84,7 +87,13 @@ export default async function SignedInInvitePage({ params }: PageProps<"/invite/
           location={view.location}
           welcomeMessage={view.welcomeMessage}
         >
-          <UserRsvpForm eventId={id} eventName={view.name} status={view.status} />
+          <UserRsvpForm
+            eventId={id}
+            eventName={view.name}
+            status={view.status}
+            spontaneous={view.type === "spontaneous"}
+            plusOne={view.plusOne}
+          />
           <AppBanner />
         </InviteSplit>
       )}

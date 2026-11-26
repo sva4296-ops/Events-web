@@ -11,15 +11,20 @@ import {
   SeatingSection,
   VendorsSection,
 } from "@/components/event/PlanSections";
+import { SpontaneousPlan } from "@/components/spontaneous/SpontaneousPlan";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getDetails, getTableCompanions } from "@/lib/data/content";
 import { getEventContext } from "@/lib/data/eventContext";
+import { getSpontaneous } from "@/lib/data/spontaneous";
 import { hasContent, isLocked, SECTION_ORDER, SECTIONS, sectionMeta, type SectionKey } from "@/lib/details";
 
 /** One card per section, same shape everywhere: icon, short title, a count, the organizer's button. */
 export default async function PlanPage({ params }: PageProps<"/event/[id]/details">) {
   const { id } = await params;
-  const [{ event, capabilities }, details] = await Promise.all([getEventContext(id), getDetails(id)]);
+  const [{ user, event, capabilities }, details] = await Promise.all([getEventContext(id), getDetails(id)]);
+  if (event.type === "spontaneous") {
+    return <SpontaneousPlan event={event} userId={user.id} content={await getSpontaneous(id)} details={details} />;
+  }
   const owner = event.isOwner;
   const eventLocation = event.location ?? "";
   const editId = owner ? id : undefined;
