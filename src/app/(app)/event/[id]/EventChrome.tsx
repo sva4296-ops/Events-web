@@ -30,11 +30,14 @@ function AccountLink() {
 /** The cover across the whole window. It sits in the event's layout, so changing tab only swaps the content under it. */
 export function EventChrome({
   name,
+  typeBadge,
   meta,
   countdown,
   cover,
 }: {
   name: string;
+  /** The type pill over the name ("Nuntă", "Spontan · Karaoke"), drawn on the server. */
+  typeBadge: ReactNode;
   meta: string;
   countdown: { value: string | null; label: string } | null;
   /** The EventCover, drawn on the server. */
@@ -52,6 +55,7 @@ export function EventChrome({
         </nav>
         <div className="flex flex-wrap items-end justify-between gap-6 md:gap-8">
           <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-2">
+            {typeBadge}
             <h1 className="font-theme text-[38px] leading-[46px] tracking-[-0.5px] md:text-[72px] md:leading-[80px] md:tracking-[-1px]">
               {name}
             </h1>

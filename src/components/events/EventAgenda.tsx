@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { EventCover } from "@/components/EventCover";
+import { EventTypeIcon } from "@/components/EventTypeIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ui } from "@/components/ui/styles";
 import { eventDateParts } from "@/lib/format";
@@ -14,6 +15,8 @@ export interface AgendaItem {
   id: string;
   href: string;
   type: EventType;
+  /** "Nuntă", "Spontan · Karaoke". */
+  typeLabel: string;
   name: string;
   date: string | null;
   location: string | null;
@@ -59,7 +62,13 @@ function AgendaRow({ item }: { item: AgendaItem }) {
         <span className="truncate font-theme text-[19px] leading-7 transition group-hover:text-accent-text sm:text-[21px]">
           {item.name}
         </span>
-        {item.location !== null ? <span className="truncate text-sm text-muted">{item.location}</span> : null}
+        <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
+          <EventTypeIcon type={item.type} size={14} className="shrink-0 text-accent-text" />
+          <span className="truncate">
+            {item.typeLabel}
+            {item.location !== null ? ` · ${item.location}` : ""}
+          </span>
+        </span>
       </span>
       {item.status !== null ? (
         <span className={`${BADGE} ${STATUS[item.status].className}`}>{STATUS[item.status].label}</span>

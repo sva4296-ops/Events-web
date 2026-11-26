@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { ui } from "@/components/ui/styles";
 import { getProfile, getSessionUser } from "@/lib/auth";
 import { getMyEvents } from "@/lib/data/events";
+import { eventTypeLabel } from "@/lib/eventTypes";
 import { compareEventsByDate, daysUntilEvent, formatEventDate, todayLabel } from "@/lib/format";
 import { canOpenEventPage } from "@/lib/spontaneous";
 import type { MyEvent } from "@/lib/types";
@@ -29,6 +30,7 @@ function toAgendaItem(event: MyEvent): AgendaItem {
     id: event.id,
     href: eventHref(event),
     type: event.type,
+    typeLabel: eventTypeLabel(event.type, event.template),
     name: event.name,
     date: event.date,
     location: event.location,

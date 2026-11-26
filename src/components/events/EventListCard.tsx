@@ -2,7 +2,8 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { EventCover } from "@/components/EventCover";
-import { getEventTypeMeta } from "@/lib/eventTypes";
+import { EventTypeIcon } from "@/components/EventTypeIcon";
+import { eventTypeLabel } from "@/lib/eventTypes";
 import { daysUntilEvent, formatEventDate } from "@/lib/format";
 import type { MyEvent } from "@/lib/types";
 
@@ -23,7 +24,10 @@ export function NextEventCard({ event, href }: { event: MyEvent; href: string })
       <div className="relative flex min-h-[340px] flex-col justify-between gap-10 p-5 sm:p-8 lg:min-h-[400px] lg:px-11 lg:py-10">
         <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#2A211C]">
           <span className="rounded-full bg-white/90 px-3 py-1">Urmează</span>
-          <span className="rounded-full bg-white/90 px-3 py-1">{getEventTypeMeta(event.type).label}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1">
+            <EventTypeIcon type={event.type} size={14} strokeWidth={2} />
+            {eventTypeLabel(event.type, event.template)}
+          </span>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-6 lg:gap-8">
           <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
