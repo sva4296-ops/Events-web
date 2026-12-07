@@ -5,11 +5,12 @@ import { AppBanner } from "@/components/AppBanner";
 import { InviteSplit } from "@/components/InviteSplit";
 import { formatEventDate } from "@/lib/format";
 import { getInvite } from "@/lib/invites";
-import { getVenueByToken } from "@/lib/venues";
+import { getVenueByFollowToken, getVenueByToken } from "@/lib/venues";
 
 import { RsvpForm } from "./RsvpForm";
 import { venueWhen } from "@/components/venue/VenueParts";
 
+import { VenueFollowPage } from "./VenueFollowPage";
 import { VenuePage } from "./VenuePage";
 
 // Always read the live RSVP state; never serve a cached copy of someone's invite.
@@ -23,7 +24,12 @@ export async function generateMetadata({ params }: PageProps<"/i/[token]">): Pro
   if (invite === null) {
     // Not a personal invite: maybe a venue's public booking link.
     const venue = await getVenueByToken(token);
-    if (venue === null) return { title: "Invitație · PovesteaNoastra", robots };
+    if (venue === null) {
+      // Last: a venue's permanent table QR (subscribe to its invitations).
+      const follow = await getVenueByFollowToken(token);
+      if (follow === null) return { title: "Invitație · PovesteaNoastra", robots };
+      return { title: `Invitații de la ${follow.companyName} · PovesteaNoastra`, robots };
+    }
     const description = [venue.hostName !== null ? `${venue.hostName} te invită` : null, venueWhen(venue), venue.priceInfo ?? "Intrare liberă"]
       .filter(Boolean)
       .join(" · ");
@@ -57,7 +63,11 @@ export default async function InvitePage({ params }: PageProps<"/i/[token]">) {
   const invite = await getInvite(token);
   if (invite === null) {
     const venue = await getVenueByToken(token);
-    if (venue === null) notFound();
+    if (venue === null) {
+      const follow = await getVenueByFollowToken(token);
+      if (follow === null) notFound();
+      return <VenueFollowPage token={token} venue={follow} />;
+    }
     return <VenuePage token={token} venue={venue} />;
   }
 

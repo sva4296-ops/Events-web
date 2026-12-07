@@ -241,3 +241,32 @@ export async function getVenueSendData(eventId: string, agencyId: string | null)
     ),
   };
 }
+
+/** A venue's permanent table QR: https://<site>/i/<agencies.follow_token> opens the subscribe page. */
+export interface VenueFollowTarget {
+  agencyId: string;
+  companyName: string;
+}
+
+export async function getVenueByFollowToken(token: string): Promise<VenueFollowTarget | null> {
+  if (!isValidToken(token)) return null;
+  const { data, error } = await getSupabase().rpc("resolve_venue_follow_token", { p_token: token });
+  if (error) {
+    console.warn("resolve_venue_follow_token failed", error.message);
+    return null;
+  }
+  type Row = { agency_id: string; company_name: string };
+  const row = Array.isArray(data) ? (data[0] as Row | undefined) : (data as Row | null);
+  return row == null ? null : { agencyId: row.agency_id, companyName: row.company_name };
+}
+
+/** The checkbox label; stored verbatim as consent_text, so the log keeps exactly what the customer ticked. */
+export function venueConsentText(companyName: string): string {
+  return `Da, vreau invitații de la ${companyName} pe WhatsApp. Mă pot dezabona oricând din aplicație.`;
+}
+
+export async function isFollowingVenue(agencyId: string, userId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("venue_followers").select("agency_id").eq("agency_id", agencyId).eq("user_id", userId).maybeSingle();
+  return data !== null;
+}

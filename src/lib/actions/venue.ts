@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getSessionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { getVenueByFollowToken, venueConsentText } from "@/lib/venues";
 
 /** `title` set: show it bold above `error` (the app's dialog title + body). */
 export interface VenueActionState {
@@ -167,5 +168,26 @@ export async function saveVenueSetup(eventId: string, input: VenueSetupInput): P
   if (error) return { error: "Nu am putut salva. Încearcă din nou." };
 
   revalidatePath(`/event/${eventId}`, "layout");
+  return { error: null };
+}
+
+/**
+ * The table QR's „Vreau invitații”. The token is resolved again here and the
+ * consent text rebuilt from it, so what's logged is exactly the label shown.
+ * user_id, name and phone are set by the DB trigger, never sent from here.
+ */
+export async function followVenueFromTable(token: string): Promise<VenueActionState> {
+  if ((await getSessionUser()) === null) return { error: "Intră în cont." };
+  const venue = await getVenueByFollowToken(token);
+  if (venue === null) return { error: "Localul nu a fost găsit." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("venue_followers")
+    .upsert(
+      { agency_id: venue.agencyId, source: "table", consent_text: venueConsentText(venue.companyName) },
+      { onConflict: "agency_id,user_id", ignoreDuplicates: true },
+    );
+  if (error) return { error: "Nu am putut salva. Încearcă din nou." };
+  revalidatePath(`/i/${token}`);
   return { error: null };
 }

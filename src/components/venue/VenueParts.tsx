@@ -85,7 +85,7 @@ export function VenuePlaceCard({ night, booking }: { night: VenueNight; booking:
         ) : null}
       </span>
       {booking !== null && !booking.isOrganizer && night.agencyId !== null ? (
-        <FollowButton agencyId={night.agencyId} following={booking.following} />
+        <FollowButton agencyId={night.agencyId} venueName={title} following={booking.following} />
       ) : null}
     </div>
   );
